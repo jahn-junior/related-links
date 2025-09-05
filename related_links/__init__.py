@@ -1,114 +1,33 @@
-######################################################################
-# This extension allows adding related links on a per-page basis
-# in two ways (which can be combined):
-#
-# - Add links to Discourse topics by specifying the Discourse prefix
-#   in the html_context variable in conf.py, for example:
-#
-#   html_context = {
-#       "discourse_prefix": "https://discuss.linuxcontainers.org/t/"
-#   }
-#
-#   Then add the topic IDs that you want to link to the metadata at
-#   the top of the page using the tag "discourse".
-#   For example (in MyST syntax):
-#
-#   ---
-#   discourse: 12033,13128
-#   ---
-#
-#   You can use different Discourse instances by defining prefixes
-#   for each instance. For example:
-#
-#   html_context = {
-#       "discourse_prefix": {
-#           "lxc": "https://discuss.linuxcontainers.org/t/",
-#           "ubuntu": "https://discourse.ubuntu.com/t/"
-#       }
-#   }
-#
-#   Use these prefixes when linking (no prefix = first dict entry):
-#
-#   ---
-#   discourse: ubuntu:12033,lxc:13128
-#   ---
-#
-# - Add related URLs to the metadata at the top of the page using
-#   the tag "relatedlinks":
-#
-#   ---
-#   relatedlinks: https://www.example.com
-#   ---
-#
-#   ---
-#   relatedlinks: https://www.example.com, https://www.google.com
-#   ---
-#
-# In both methods, the link text is extracted automatically
-# or can be specified in Markdown syntax. Note that spaces are
-# ignored; if you need spaces in the title, replace them with &#32;.
-#
-# ---
-# discourse: [Link&#32;text](12033)
-# ---
-#
-# ---
-# discourse: ubuntu:[Link&#32;text](12033)
-# ---
-#
-# ---
-# relatedlinks: [Link&#32;text](https://www.example.com)
-# ---
-#
-# If Sphinx complains about the metadata value because it starts
-# with "[", enclose the full value in double quotes.
-#
-# You can also specify a backup link text that is used only if the
-# title cannot be extracted automatically.
-# For this, use the same syntax as for specifying the link text, but
-# use "{" and "}" instead of "[" and "]".
-# If the backup text is used, Sphinx logs an error of type
-# canonical-sphinx-extensions.linktext (which you can suppress if
-# needed).
-#
-# ---
-# discourse: {Backup&#32;text}(12033)
-# ---
-#
-# ---
-# discourse: ubuntu:{Backup&#32;text}(12033)
-# ---
-#
-# ---
-# relatedlinks: {Backup&#32;text}(https://www.example.com)
-# ---
-#
-# Always check for errors in the output. Invalid links are not added
-# to the output.
-######################################################################
-
 import requests
 import json
 from bs4 import BeautifulSoup
 from sphinx.util import logging
 from . import common
+from sphinx.util.typing import ExtensionMetadata
+from sphinx.application import Sphinx
+from docutils import nodes
+from typing import Any
 
-cache = {}
+cache: dict[str, str] = {}
 logger = logging.getLogger(__name__)
 
 
-def log_warning(pagename, err, title):
+def log_warning(pagename: str, err: str, title: str) -> None:
     msg = pagename + ": " + err
     if title:
         msg += "\nUsing backup link text instead: " + title
     logger.warning(msg, type="canonical-sphinx-extensions", subtype="linktext")
 
 
-def setup_func(app, pagename, templatename, context, doctree):
-    def discourse_links(IDlist):
-
+def setup_func(
+    app: Sphinx,
+    pagename: str,
+    templatename: str,
+    context: dict[str, Any],
+    doctree: nodes.document,
+) -> None:
+    def discourse_links(IDlist: str) -> str:
         if context["discourse_prefix"] and IDlist:
-
             posts = IDlist.strip().replace(" ", "").split(",")
 
             linklist = "<ul>"
@@ -145,7 +64,6 @@ def setup_func(app, pagename, templatename, context, doctree):
                     title = split[0][1:]
                     postID = split[2][:-1]
                 else:
-
                     if postID.startswith("{") and postID.endswith(")"):
                         split = postID.partition("}(")
                         # if a backup link text exist, fall back on it if no
@@ -171,13 +89,10 @@ def setup_func(app, pagename, templatename, context, doctree):
 
             return linklist
 
-        else:
-            return ""
+        return ""
 
-    def related_links(linklist):
-
+    def related_links(linklist: str) -> str:
         if linklist:
-
             links = linklist.strip().replace(" ", "").split(",")
 
             linklist = "<ul>"
@@ -192,7 +107,6 @@ def setup_func(app, pagename, templatename, context, doctree):
                     title = split[0][1:]
                     link = split[2][:-1]
                 else:
-
                     if link.startswith("{") and link.endswith(")"):
                         split = link.partition("}(")
                         # if a backup link text exist, fall back on it if no
@@ -206,8 +120,7 @@ def setup_func(app, pagename, templatename, context, doctree):
                         soup = BeautifulSoup(r.text, "html.parser")
                         if soup.title is None:
                             log_warning(
-                                pagename, link + " doesn't have a title.",
-                                title
+                                pagename, link + " doesn't have a title.", title
                             )
                         else:
                             title = soup.title.get_text()
@@ -225,17 +138,14 @@ def setup_func(app, pagename, templatename, context, doctree):
 
             return linklist
 
-        else:
-            return ""
+        return ""
 
     context["discourse_links"] = discourse_links
     context["related_links"] = related_links
 
 
-def setup(app):
-    app.connect("html-page-context", setup_func)
-
+def setup(app: Sphinx) -> ExtensionMetadata:
+    app.connect("html-page-context", setup_func)  # type: ignore[reportUnknownMemberType]
     common.add_css(app, "related-links.css")
 
-    return {"version": "0.1", "parallel_read_safe": True,
-            "parallel_write_safe": True}
+    return {"version": "0.1", "parallel_read_safe": True, "parallel_write_safe": True}

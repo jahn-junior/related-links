@@ -29,6 +29,4 @@ extensions = [
     "related_links",
 ]
 
-html_context = {
-    "discourse_prefix": "https://discuss.linuxcontainers.org/t/"
-}
+html_context = {"discourse_prefix": "https://discuss.linuxcontainers.org/t/"}

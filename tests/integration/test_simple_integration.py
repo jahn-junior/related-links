@@ -27,7 +27,8 @@ def test_extension_can_be_imported():
     """Test that the extension can be imported without errors."""
     try:
         import related_links
-        assert hasattr(related_links, 'setup')
+
+        assert hasattr(related_links, "setup")
         assert callable(related_links.setup)
     except ImportError as e:
         pytest.fail(f"Failed to import related_links: {e}")
@@ -36,14 +37,15 @@ def test_extension_can_be_imported():
 def test_extension_setup_function():
     """Test that the setup function returns correct metadata."""
     from unittest.mock import Mock
+
     import related_links
-    
+
     app_mock = Mock()
     app_mock.connect = Mock()
-    
-    with patch('related_links.common.add_css') as mock_add_css:
+
+    with patch("related_links.common.add_css") as mock_add_css:
         result = related_links.setup(app_mock)
-    
+
     assert "version" in result
     assert "parallel_read_safe" in result
     assert "parallel_write_safe" in result
@@ -54,28 +56,30 @@ def test_extension_setup_function():
 def test_context_functions_work():
     """Test that context functions can be called."""
     from unittest.mock import Mock
+
     import related_links
-    
+
     app_mock = Mock()
     pagename = "test"
     templatename = "test.html"
     context = {"discourse_prefix": None}
     doctree = Mock()
-    
+
     # Call the setup function
     related_links.setup_func(app_mock, pagename, templatename, context, doctree)
-    
+
     # Check that context functions were added
     assert "discourse_links" in context
     assert "related_links" in context
     assert callable(context["discourse_links"])
     assert callable(context["related_links"])
-    
+
     # Test empty calls
     assert context["discourse_links"]("") == ""
     assert context["related_links"]("") == ""
 
 
 # Import necessary modules
-import pytest
 from unittest.mock import patch
+
+import pytest

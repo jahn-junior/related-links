@@ -16,10 +16,11 @@
 
 """Unit tests for related-links extension."""
 
+from unittest.mock import MagicMock, Mock, patch
+
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from sphinx.application import Sphinx
 from related_links import setup
+from sphinx.application import Sphinx
 
 
 class TestRelatedLinksSetup:
@@ -29,18 +30,19 @@ class TestRelatedLinksSetup:
         """Test that setup returns proper extension metadata."""
         app_mock = Mock(spec=Sphinx)
         app_mock.connect = Mock()
-        
-        with patch('related_links.common.add_css') as mock_add_css:
+
+        with patch("related_links.common.add_css") as mock_add_css:
             result = setup(app_mock)
-        
+
         assert result["version"] == "0.1"
         assert result["parallel_read_safe"] is True
         assert result["parallel_write_safe"] is True
-        
+
         # Verify the extension connects to the right event
-        app_mock.connect.assert_called_once_with("html-page-context", 
-                                                related_links.setup_func)
-        
+        app_mock.connect.assert_called_once_with(
+            "html-page-context", related_links.setup_func
+        )
+
         # Verify CSS is added
         mock_add_css.assert_called_once_with(app_mock, "related-links.css")
 
@@ -59,25 +61,27 @@ class TestContextFunctions:
     def test_discourse_links_no_prefix(self):
         """Test discourse_links when no prefix is configured."""
         self.context["discourse_prefix"] = None
-        
+
         # Call setup_func to add functions to context
-        related_links.setup_func(self.app_mock, self.pagename, 
-                                self.templatename, self.context, self.doctree)
-        
+        related_links.setup_func(
+            self.app_mock, self.pagename, self.templatename, self.context, self.doctree
+        )
+
         result = self.context["discourse_links"]("12033,13128")
         assert result == ""
 
     def test_discourse_links_empty_list(self):
         """Test discourse_links with empty ID list."""
         self.context["discourse_prefix"] = "https://discuss.example.com/t/"
-        
-        related_links.setup_func(self.app_mock, self.pagename, 
-                                self.templatename, self.context, self.doctree)
-        
+
+        related_links.setup_func(
+            self.app_mock, self.pagename, self.templatename, self.context, self.doctree
+        )
+
         result = self.context["discourse_links"]("")
         assert result == ""
 
-    @patch('related_links.requests.get')
+    @patch("related_links.requests.get")
     def test_discourse_links_with_single_prefix(self, mock_get):
         """Test discourse_links with single prefix configuration."""
         # Mock successful HTTP response
@@ -85,31 +89,33 @@ class TestContextFunctions:
         mock_response.raise_for_status.return_value = None
         mock_response.text = '{"title": "Test Topic"}'
         mock_get.return_value = mock_response
-        
+
         self.context["discourse_prefix"] = "https://discuss.example.com/t/"
-        
-        related_links.setup_func(self.app_mock, self.pagename, 
-                                self.templatename, self.context, self.doctree)
-        
+
+        related_links.setup_func(
+            self.app_mock, self.pagename, self.templatename, self.context, self.doctree
+        )
+
         result = self.context["discourse_links"]("12033")
-        
+
         assert "<ul>" in result
         assert "Test Topic" in result
         assert "https://discuss.example.com/t/12033" in result
         assert "</ul>" in result
-        
+
         mock_get.assert_called_once_with("https://discuss.example.com/t/12033.json")
 
     def test_related_links_empty_list(self):
         """Test related_links with empty link list."""
-        related_links.setup_func(self.app_mock, self.pagename, 
-                                self.templatename, self.context, self.doctree)
-        
+        related_links.setup_func(
+            self.app_mock, self.pagename, self.templatename, self.context, self.doctree
+        )
+
         result = self.context["related_links"]("")
         assert result == ""
 
-    @patch('related_links.requests.get')
-    @patch('related_links.BeautifulSoup')
+    @patch("related_links.requests.get")
+    @patch("related_links.BeautifulSoup")
     def test_related_links_with_urls(self, mock_bs, mock_get):
         """Test related_links with actual URLs."""
         # Mock successful HTTP response
@@ -117,22 +123,23 @@ class TestContextFunctions:
         mock_response.raise_for_status.return_value = None
         mock_response.text = "<html><head><title>Example Page</title></head></html>"
         mock_get.return_value = mock_response
-        
+
         # Mock BeautifulSoup
         mock_soup = Mock()
         mock_soup.title.get_text.return_value = "Example Page"
         mock_bs.return_value = mock_soup
-        
-        related_links.setup_func(self.app_mock, self.pagename, 
-                                self.templatename, self.context, self.doctree)
-        
+
+        related_links.setup_func(
+            self.app_mock, self.pagename, self.templatename, self.context, self.doctree
+        )
+
         result = self.context["related_links"]("https://example.com")
-        
+
         assert "<ul>" in result
         assert "Example Page" in result
         assert "https://example.com" in result
         assert "</ul>" in result
-        
+
         mock_get.assert_called_once_with("https://example.com")
 
 
