@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: related-links
-Version: 0.0.post1+gbbfcffd5a.d20250905
+Version: 0.0.post2+g7b2ba9873.d20250905
 Summary: A Sphinx extension for adding related links to documentation pages.
 License-Expression: GPL-3.0
 Requires-Python: >=3.10

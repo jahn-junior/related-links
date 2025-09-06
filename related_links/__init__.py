@@ -6,7 +6,8 @@ from . import common
 from sphinx.util.typing import ExtensionMetadata
 from sphinx.application import Sphinx
 from docutils import nodes
-from typing import Any
+from typing import cast
+from collections.abc import Callable
 
 cache: dict[str, str] = {}
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ def setup_func(
     app: Sphinx,
     pagename: str,
     templatename: str,
-    context: dict[str, Any],
+    context: dict[str, str | dict[str, str] | Callable[[str], str]],
     doctree: nodes.document,
 ) -> None:
     def discourse_links(IDlist: str) -> str:
@@ -38,23 +39,24 @@ def setup_func(
 
                 # determine the linkurl (which Discourse to link to)
                 # and strip this information from the postID
-                if type(context["discourse_prefix"]) is dict:
+                if isinstance(context["discourse_prefix"], dict):
                     ID = post.split(":")
                     if len(ID) == 1:
-                        linkurl = list(context["discourse_prefix"].values())[0]
+                        linkurl = cast(list[str], context["discourse_prefix"].values())[
+                            0
+                        ]
                     elif ID[0] in context["discourse_prefix"]:
-                        linkurl = context["discourse_prefix"][ID[0]]
+                        linkurl = cast(dict[str, str], context["discourse_prefix"])[  # type: ignore[redundant-cast]
+                            ID[0]
+                        ]
                         postID = ID[1]
                     else:
                         logger.warning(
-                            pagename
-                            + ": Discourse prefix "
-                            + ID[0]
-                            + " is not defined."
+                            f"{pagename}: Discourse prefix {ID[0]} is not defined."
                         )
                         continue
                 else:
-                    linkurl = context["discourse_prefix"]
+                    linkurl = str(context["discourse_prefix"])
 
                 # determine the title (and maybe strip it from the postID)
                 if post in cache:
@@ -72,7 +74,7 @@ def setup_func(
                         postID = split[2][:-1]
 
                     try:
-                        r = requests.get(linkurl + postID + ".json")
+                        r = requests.get(f"{linkurl}{postID}.json")
                         r.raise_for_status()
                         title = json.loads(r.text)["title"]
                         cache[post] = title
@@ -82,8 +84,8 @@ def setup_func(
                         log_warning(pagename, str(err), title)
 
                 if title:
-                    linklist += '<li><a href="' + linkurl + postID
-                    linklist += '" target="_blank">' + title + "</a></li>"
+                    linklist += f'<li><a href="{linkurl}{postID}" target="_blank">'
+                    linklist += f"{title}</a></li>"
 
             linklist += "</ul>"
 
@@ -131,8 +133,8 @@ def setup_func(
                         log_warning(pagename, str(err), title)
 
                 if title:
-                    linklist += '<li><a href="' + link + '" target="_blank">'
-                    linklist += title + "</a></li>"
+                    linklist += f'<li><a href="{link}" target="_blank">'
+                    linklist += f"{title}</a></li>"
 
             linklist += "</ul>"
 
