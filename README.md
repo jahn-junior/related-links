@@ -1,6 +1,7 @@
 # related-links
 
-related-links adds functionality to Sphinx that allows adding related links on a per-page basis, supporting both Discourse topic links and custom related URLs.
+related-links adds functionality to Sphinx that allows adding related links on a
+per-page basis, supporting both Discourse topic links and custom related URLs.
 
 ## Basic usage
 
