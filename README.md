@@ -15,19 +15,26 @@ html_context = {
 }
 ```
 
-Add topic IDs to page metadata:
+Add the desired Discourse topic IDs to the page's metadata. For MyST files, this is done
+with [frontmatter](https://mystmd.org/guide/frontmatter).
 
-```yaml
+```
 ---
 discourse: 12033,13128
 ---
+```
+
+For rST sources, metadata content can be added with the following syntax:
+
+```
+:discourse: 12033, 13128
 ```
 
 ### Adding custom related links
 
 Add URLs to page metadata:
 
-```yaml
+```
 ---
 relatedlinks: https://www.example.com, https://www.google.com
 ---
@@ -49,6 +56,12 @@ extensions = [
     "related_links"
 ]
 ```
+
+Lastly, update your [Sphinx project's
+templates](https://www.sphinx-doc.org/en/master/development/html_themes/templating.html)
+to include the metadata content in the right-hand sidebar. This will depend on your
+project's theme. An example template can be seen in this project's [integration
+tests](/tests/integration/example/_templates/page.html).
 
 ## Community and support
 
