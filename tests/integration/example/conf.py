@@ -24,9 +24,12 @@ project = "Mockumentation"
 author = "Tester"
 
 html_title = project
+html_theme = "furo"
+html_context = {"discourse_prefix": "https://discourse.ubuntu.com/t/"}
+
+templates_path = ["_templates"]
 
 extensions = [
+    "myst_parser",
     "related_links",
 ]
-
-html_context = {"discourse_prefix": "https://discuss.linuxcontainers.org/t/"}

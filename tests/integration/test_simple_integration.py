@@ -20,9 +20,13 @@
 # ruff: noqa: E402
 # ruff: noqa: PLC0415
 
+import shutil
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+
+import bs4
 
 # Add the extension to the path
 sys.path.insert(0, str(Path(__file__).parents[2] / "related_links"))
@@ -90,3 +94,47 @@ def test_context_functions_work():
 from unittest.mock import patch
 
 import pytest
+
+
+@pytest.fixture
+def example_project(request) -> Path:
+    project_root = request.config.rootpath
+    example_dir = project_root / "tests/integration/example"
+
+    # Copy the project into the test's own temporary dir, to avoid clobbering
+    # the sources.
+    target_dir = Path().resolve() / "example"
+    shutil.copytree(example_dir, target_dir, dirs_exist_ok=True)
+
+    return target_dir
+
+
+def test_sphinx_build(example_project):
+    build_dir = example_project / "_build"
+    subprocess.check_call(
+        ["sphinx-build", "-b", "html", "-W", example_project, build_dir],
+    )
+
+    index = build_dir / "index.html"
+
+    # Rename the test output to something more meaningful
+    shutil.copytree(
+        build_dir, build_dir.parents[1] / ".test_output", dirs_exist_ok=True
+    )
+
+    soup = bs4.BeautifulSoup(index.read_text(), features="lxml")
+    shutil.rmtree(example_project)  # Delete copied source
+
+    assert soup.find("div", {"class": "relatedlinks-container"})
+
+    discourse_link = soup.find("a", {"href": "https://discourse.ubuntu.com/t/57290"})
+    if discourse_link:
+        assert discourse_link.get_text() == "General posting guidelines"
+    else:
+        pytest.fail("Discourse link not found in HTML output.")
+
+    related_link = soup.find("a", {"href": "https://ubuntu.com/"})
+    if related_link:
+        assert related_link.get_text() == "Enterprise Open Source and Linux | Ubuntu"
+    else:
+        pytest.fail("Related link not found in HTML output.")
