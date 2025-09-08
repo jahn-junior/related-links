@@ -1,3 +1,5 @@
+"""Define the core callback function of related links."""
+
 import json
 from collections.abc import Callable
 from typing import cast
@@ -13,125 +15,127 @@ logger = logging.getLogger(__name__)
 
 
 def log_warning(pagename: str, err: str, title: str) -> None:
-    msg = pagename + ": " + err
+    """Log a warning for a given page."""
+    msg = f"{pagename}: {err}"
     if title:
-        msg += "\nUsing backup link text instead: " + title
+        msg += f"\nUsing backup link text instead: {title}"
     logger.warning(msg, type="canonical-sphinx-extensions", subtype="linktext")
 
 
-def setup_func(
-    app: Sphinx,
-    pagename: str,
-    templatename: str,
-    context: dict[str, str | dict[str, str] | Callable[[str], str]],
-    doctree: nodes.document,
-) -> None:
-    def discourse_links(IDlist: str) -> str:
-        if context["discourse_prefix"] and IDlist:
-            posts = IDlist.strip().replace(" ", "").split(",")
+def get_title(
+    post: str, identifier: str, url: str | None, pagename: str
+) -> tuple[str, str]:
+    """Determine the link title and modify the ID."""
+    title = ""
 
-            linklist = "<ul>"
+    if post in cache:
+        title = cache[post]
+    elif identifier.startswith("[") and identifier.endswith(")"):
+        split = identifier.partition("](")
+        title = split[0][1:]
+        identifier = split[2][:-1]
+    else:
+        if identifier.startswith("{") and identifier.endswith(")"):
+            split = identifier.partition("}(")
+            # if a backup link text exist, fall back on it if no
+            # other title can be retrieved
+            title = split[0][1:]
+            identifier = split[2][:-1]
+
+        try:
+            if url:
+                r = requests.get(f"{url}{identifier}.json", timeout=10)
+                r.raise_for_status()
+                title = json.loads(r.text)["title"]
+                cache[post] = title
+            else:
+                r = requests.get(post, timeout=10)
+                r.raise_for_status()
+                soup = BeautifulSoup(r.text, "html.parser")
+                if soup.title is None:
+                    log_warning(pagename, post + " doesn't have a title.", title)
+                else:
+                    title = soup.title.get_text()
+                cache[post] = title
+        except requests.HTTPError as err:
+            log_warning(pagename, str(err), title)
+        except requests.ConnectionError as err:
+            log_warning(pagename, str(err), title)
+
+    return title, identifier
+
+
+def add_context_links(
+    app: Sphinx,  # noqa: ARG001
+    pagename: str,
+    templatename: str,  # noqa: ARG001
+    context: dict[str, str | dict[str, str] | Callable[[str], str]],
+    doctree: nodes.document,  # noqa: ARG001
+) -> None:
+    """Add custom elements to Sphinx's context dictionary when the `html-page-context` event is emitted."""
+
+    def discourse_links(id_values: str) -> str:
+        if context["discourse_prefix"] and id_values:
+            posts = id_values.strip().replace(" ", "").split(",")
+
+            html_links = "<ul>"
 
             for post in posts:
                 title = ""
-                postID = post
+                post_id = post
 
-                # determine the linkurl (which Discourse to link to)
-                # and strip this information from the postID
+                # determine the url (which Discourse to link to)
+                # and strip this information from the post_id
                 if isinstance(context["discourse_prefix"], dict):
-                    ID = post.split(":")
-                    if len(ID) == 1:
-                        linkurl = cast(list[str], context["discourse_prefix"].values())[
-                            0
+                    id_list = post.split(":")
+                    if len(id_list) == 1:
+                        url = cast(list[str], context["discourse_prefix"].values())[0]
+                    elif id_list[0] in context["discourse_prefix"]:
+                        url = cast(dict[str, str], context["discourse_prefix"])[  # type: ignore[redundant-cast]
+                            id_list[0]
                         ]
-                    elif ID[0] in context["discourse_prefix"]:
-                        linkurl = cast(dict[str, str], context["discourse_prefix"])[  # type: ignore[redundant-cast]
-                            ID[0]
-                        ]
-                        postID = ID[1]
+                        post_id = id_list[1]
                     else:
                         logger.warning(
-                            f"{pagename}: Discourse prefix {ID[0]} is not defined."
+                            f"{pagename}: Discourse prefix {id_list[0]} is not defined."
                         )
                         continue
                 else:
-                    linkurl = str(context["discourse_prefix"])
+                    url = str(context["discourse_prefix"])
 
-                # determine the title (and maybe strip it from the postID)
-                if post in cache:
-                    title = cache[post]
-                elif postID.startswith("[") and postID.endswith(")"):
-                    split = postID.partition("](")
-                    title = split[0][1:]
-                    postID = split[2][:-1]
-                else:
-                    if postID.startswith("{") and postID.endswith(")"):
-                        split = postID.partition("}(")
-                        # if a backup link text exist, fall back on it if no
-                        # other title can be retrieved
-                        title = split[0][1:]
-                        postID = split[2][:-1]
+                # determine the title (and maybe strip it from the post_id)
+                title, post_id = get_title(post, post_id, url, pagename)
 
-                    try:
-                        r = requests.get(f"{linkurl}{postID}.json")
-                        r.raise_for_status()
-                        title = json.loads(r.text)["title"]
-                        cache[post] = title
-                    except requests.HTTPError as err:
-                        log_warning(pagename, str(err), title)
-                    except requests.ConnectionError as err:
-                        log_warning(pagename, str(err), title)
+                html_links += (
+                    f'<li><a href="{url}{post_id}" target="_blank">{title}</a></li>'
+                    if title
+                    else ""
+                )
 
-                if title:
-                    linklist += f'<li><a href="{linkurl}{postID}" target="_blank">{title}</a></li>'
+            html_links += "</ul>"
 
-            linklist += "</ul>"
-
-            return linklist
+            return html_links
 
         return ""
 
-    def related_links(linklist: str) -> str:
-        if linklist:
-            links = linklist.strip().replace(" ", "").split(",")
+    def related_links(links: str) -> str:
+        if links:
+            html_links = links.strip().replace(" ", "").split(",")
 
             linklist = "<ul>"
 
-            for link in links:
+            for link in html_links:
+                html_link = link
                 title = ""
 
-                if link in cache:
-                    title = cache[link]
-                elif link.startswith("[") and link.endswith(")"):
-                    split = link.partition("](")
-                    title = split[0][1:]
-                    link = split[2][:-1]
-                else:
-                    if link.startswith("{") and link.endswith(")"):
-                        split = link.partition("}(")
-                        # if a backup link text exist, fall back on it if no
-                        # other title can be retrieved
-                        title = split[0][1:]
-                        link = split[2][:-1]
+                # determine the title (and maybe strip it from the post_id)
+                title, html_link = get_title(html_link, html_link, None, pagename)
 
-                    try:
-                        r = requests.get(link)
-                        r.raise_for_status()
-                        soup = BeautifulSoup(r.text, "html.parser")
-                        if soup.title is None:
-                            log_warning(
-                                pagename, link + " doesn't have a title.", title
-                            )
-                        else:
-                            title = soup.title.get_text()
-                            cache[link] = title
-                    except requests.HTTPError as err:
-                        log_warning(pagename, str(err), title)
-                    except requests.ConnectionError as err:
-                        log_warning(pagename, str(err), title)
-
-                if title:
-                    linklist += f'<li><a href="{link}" target="_blank">{title}</a></li>'
+                linklist += (
+                    (f'<li><a href="{html_link}" target="_blank">{title}</a></li>')
+                    if title
+                    else ""
+                )
 
             linklist += "</ul>"
 

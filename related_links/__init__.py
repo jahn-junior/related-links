@@ -1,5 +1,7 @@
+"""Contains the core elements of the related-links extension."""
+
 from related_links import common
-from related_links.callback import setup_func
+from related_links.callback import add_context_links
 from sphinx.application import Sphinx
 from sphinx.util.typing import ExtensionMetadata
 
@@ -16,7 +18,8 @@ except ImportError:  # pragma: no cover
 
 
 def setup(app: Sphinx) -> ExtensionMetadata:
-    app.connect("html-page-context", setup_func)  # type: ignore[reportUnknownMemberType]
+    """Connect the callback function and add custom CSS."""
+    app.connect("html-page-context", add_context_links)  # type: ignore[reportUnknownMemberType]
     common.add_css(app, "related-links.css")
 
     return {

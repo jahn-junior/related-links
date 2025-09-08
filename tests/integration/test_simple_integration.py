@@ -16,11 +16,16 @@
 
 """Simple integration tests for related-links extension."""
 
+# Ignore import organization warnings
+# ruff: noqa: E402
+# ruff: noqa: PLC0415
+
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 # Add the extension to the path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "related_links"))
+sys.path.insert(0, str(Path(__file__).parents[2] / "related_links"))
 
 
 def test_extension_can_be_imported():
@@ -62,11 +67,13 @@ def test_context_functions_work():
     app_mock = Mock()
     pagename = "test"
     templatename = "test.html"
-    context = {"discourse_prefix": None}
+    context: dict[str, str | dict[str, str] | Callable[[str], str]] = {
+        "discourse_prefix": ""
+    }
     doctree = Mock()
 
     # Call the setup function
-    related_links.setup_func(app_mock, pagename, templatename, context, doctree)
+    related_links.add_context_links(app_mock, pagename, templatename, context, doctree)
 
     # Check that context functions were added
     assert "discourse_links" in context
